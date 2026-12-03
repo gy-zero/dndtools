@@ -42,6 +42,24 @@ function rollD100() {
   return number[0] % 100 + 1;
 }
 
+function renderEffect(container, effect, numbered) {
+  container.replaceChildren();
+  for (const paragraph of effect.paragraphs) {
+    const element = document.createElement("p");
+    element.textContent = paragraph;
+    container.append(element);
+  }
+  if (effect.items.length) {
+    const list = document.createElement(numbered ? "ol" : "ul");
+    for (const item of effect.items) {
+      const element = document.createElement("li");
+      element.textContent = numbered ? item.replace(/^\d+\s+/, "") : item;
+      list.append(element);
+    }
+    container.append(list);
+  }
+}
+
 const rollButton = document.querySelector("#roll-button");
 if (rollButton) {
   const status = document.querySelector("#roll-status");
@@ -50,15 +68,15 @@ if (rollButton) {
   const chinese = document.querySelector("#result-zh");
 
   if (typeof surgeTable === "undefined") {
-    status.textContent = "無法載入效果表，請確認網站檔案已完整上傳。";
+    status.textContent = "Could not load the surge table. Check that all site files were uploaded.";
   } else {
     rollButton.disabled = false;
     rollButton.addEventListener("click", () => {
       const roll = rollD100();
       const entry = surgeTable.find(({ start, end }) => start <= roll && roll <= end);
-      status.textContent = "擲出 " + roll + "（效果區間 " + entry.start + "–" + entry.end + "）";
-      english.textContent = entry.en;
-      chinese.textContent = entry.zh;
+      status.textContent = "Rolled " + roll + " (result range " + entry.start + "–" + entry.end + ")";
+      renderEffect(english, entry.en, false);
+      renderEffect(chinese, entry.zh, true);
       result.hidden = false;
     });
   }

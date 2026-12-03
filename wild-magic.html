@@ -1,33 +1,33 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Wild Magic Surge Table · D&amp;D Tools</title>
+  <title>Wild Magic Surge Table ( 2024 ) · D&amp;D Tools</title>
   <link rel="stylesheet" href="./styles.css">
   <script defer src="./surge-data.js"></script>
   <script defer src="./app.js"></script>
 </head>
 <body>
   <header class="site-header">
-    <a class="brand" href="./index.html" lang="en">← D&amp;D Tools</a>
-    <button type="button" class="theme-toggle" aria-pressed="false">深色模式</button>
+    <a class="brand" href="./index.html">← D&amp;D Tools</a>
+    <button type="button" class="theme-toggle" aria-pressed="false">Dark mode</button>
   </header>
   <main>
-    <h1 lang="en">Wild Magic Surge Table</h1>
+    <h1>Wild Magic Surge Table ( 2024 )</h1>
     <div class="roll-panel">
-      <button type="button" id="roll-button" disabled>擲 1d100</button>
-      <noscript><p>請啟用 JavaScript 以使用擲骰功能。</p></noscript>
-      <p id="roll-status" role="status">尚未擲骰</p>
+      <button type="button" id="roll-button" disabled>Roll 1d100</button>
+      <noscript><p>Enable JavaScript to roll the dice.</p></noscript>
+      <p id="roll-status" role="status">No roll yet</p>
     </div>
     <div id="surge-result" class="results" hidden>
-      <section class="result-card" lang="en">
+      <section class="result-card">
         <h2>English</h2>
-        <p id="result-en"></p>
+        <div id="result-en" class="result-text"></div>
       </section>
       <section class="result-card">
-        <h2>繁體中文</h2>
-        <p id="result-zh"></p>
+        <h2>Traditional Chinese</h2>
+        <div id="result-zh" class="result-text" lang="zh-Hant"></div>
       </section>
     </div>
   </main>

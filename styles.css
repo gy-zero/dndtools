@@ -121,7 +121,11 @@ a:focus-visible, button:focus-visible {
   margin: 0 0 0.4rem;
 }
 
-.result-card p { margin: 0; overflow-wrap: anywhere; }
+.result-text { overflow-wrap: anywhere; }
+.result-text > * { margin: 0; }
+.result-text > * + * { margin-top: 0.65rem; }
+.result-text ul, .result-text ol { padding-inline-start: 1.5rem; }
+.result-text li + li { margin-top: 0.4rem; }
 
 @media (max-width: 42rem) {
   .results { grid-template-columns: 1fr; }
