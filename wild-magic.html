@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wild Magic Surge Table · D&amp;D Tools</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script defer src="./surge-data.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="./index.html" lang="en">← D&amp;D Tools</a>
+    <button type="button" class="theme-toggle" aria-pressed="false">深色模式</button>
+  </header>
+  <main>
+    <h1 lang="en">Wild Magic Surge Table</h1>
+    <div class="roll-panel">
+      <button type="button" id="roll-button" disabled>擲 1d100</button>
+      <noscript><p>請啟用 JavaScript 以使用擲骰功能。</p></noscript>
+      <p id="roll-status" role="status">尚未擲骰</p>
+    </div>
+    <div id="surge-result" class="results" hidden>
+      <section class="result-card" lang="en">
+        <h2>English</h2>
+        <p id="result-en"></p>
+      </section>
+      <section class="result-card">
+        <h2>繁體中文</h2>
+        <p id="result-zh"></p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
