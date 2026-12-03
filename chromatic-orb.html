@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Chromatic Orb ( 2024 ) · D&amp;D Tools</title>
   <link rel="stylesheet" href="./styles-2024-r6.css">
-  <link rel="stylesheet" href="./spell-rolls-r6.css">
-  <link rel="stylesheet" href="./chromatic-orb.css">
-  <script defer src="./dice-r5.js"></script>
+  <link rel="stylesheet" href="./spell-rolls-r9.css">
+  <link rel="stylesheet" href="./chromatic-orb-r8.css">
+  <script defer src="./dice-r9.js"></script>
   <script defer src="./app-2024-r7.js"></script>
-  <script defer src="./chromatic-orb.js"></script>
+  <script defer src="./chromatic-orb-r9.js"></script>
 </head>
 <body>
   <header class="site-header">
@@ -42,16 +42,10 @@
             <option>7</option><option>8</option><option>9</option>
           </select>
         </label>
-        <label for="orb-type">Damage type
-          <select id="orb-type">
-            <option>Acid</option><option>Cold</option><option>Fire</option>
-            <option>Lightning</option><option>Poison</option><option>Thunder</option>
-          </select>
-        </label>
         <label for="orb-bonus">Attack roll bonus
           <select id="orb-bonus"><option value="0">No bonus</option></select>
         </label>
-        <output id="orb-preview" for="orb-level orb-type"></output>
+        <output id="orb-preview" for="orb-level"></output>
       </fieldset>
       <noscript><p>Enable JavaScript to roll the dice.</p></noscript>
     </section>
@@ -61,9 +55,6 @@
       <ol id="orb-history" class="orb-history"></ol>
       <p id="orb-status" role="status"></p>
       <form id="orb-attack" class="result-card orb-fields" hidden>
-        <label for="orb-target">Target name
-          <input id="orb-target" type="text" maxlength="80" required>
-        </label>
         <label for="orb-mode">Attack roll
           <select id="orb-mode">
             <option value="normal">Normal</option>
