@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Steel Wind Strike ( 2024 ) · D&amp;D Tools</title>
+  <link rel="stylesheet" href="./styles-2024-r3.css">
+  <link rel="stylesheet" href="./spell-rolls.css">
+  <script defer src="./app-2024-r3.js"></script>
+  <script defer src="./spell-rolls.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="./index.html">← D&amp;D Tools</a>
+    <button type="button" class="theme-toggle" aria-label="Light mode. Switch to dark mode">Light mode</button>
+  </header>
+  <main data-spell="steel-wind-strike">
+    <h1>Steel Wind Strike <span>( 2024 )</span></h1>
+    <div class="result-card spell-details">
+      <dl>
+        <div><dt>Casting Time</dt><dd>1 action</dd></div>
+        <div><dt>Range</dt><dd>9.14 m (30 ft.)</dd></div>
+        <div><dt>Components</dt><dd>S, M (a Melee weapon worth at least 1 SP)</dd></div>
+        <div><dt>Duration</dt><dd>Instantaneous</dd></div>
+        <div><dt>Source</dt><dd>Player’s Handbook (2024)</dd></div>
+      </dl>
+      <p>Choose up to five creatures you can see in range. Make a melee spell attack against each. Each hit deals 6d10 Force damage.</p>
+      <p>Then teleport to a visible, unoccupied space within 1.52 m (5 ft.) of one of those targets.</p>
+    </div>
+    <div class="spell-count">
+      <label for="spell-count">Number of targets</label>
+      <select id="spell-count" disabled></select>
+    </div>
+    <noscript><p>Enable JavaScript to roll the dice.</p></noscript>
+    <section aria-labelledby="attack-heading">
+      <h2 id="attack-heading">Attack Rolls</h2>
+      <ul class="spell-rows" id="attack-rows"></ul>
+      <p class="spell-help">Add your spell attack modifier to each d20 result.</p>
+      <button type="button" id="roll-attacks" disabled>Roll Attacks</button>
+    </section>
+    <section aria-labelledby="damage-heading">
+      <h2 id="damage-heading">Damage Rolls</h2>
+      <ul class="spell-rows" id="damage-rows"></ul>
+      <button type="button" id="roll-damage" disabled>Roll Damage</button>
+    </section>
+  </main>
+</body>
+</html>
