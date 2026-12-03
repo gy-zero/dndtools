@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Spellfire Flare ( 2024 ) · D&amp;D Tools</title>
   <link rel="stylesheet" href="./styles-2024-r3.css">
-  <link rel="stylesheet" href="./spell-rolls.css">
-  <script defer src="./app-2024-r3.js"></script>
-  <script defer src="./spell-rolls.js"></script>
+  <link rel="stylesheet" href="./spell-rolls-r5.css">
+  <script defer src="./dice-r5.js"></script>
+  <script defer src="./app-2024-r5.js"></script>
+  <script defer src="./spell-rolls-r5.js"></script>
 </head>
 <body>
   <header class="site-header">
@@ -31,16 +32,23 @@
       <label for="spell-count">Number of blasts</label>
       <select id="spell-count" disabled></select>
     </div>
+    <div class="spell-count">
+      <label for="attack-bonus">Attack roll bonus</label>
+      <select id="attack-bonus" disabled>
+        <option value="">No bonus</option>
+      </select>
+    </div>
+    <p id="spell-status" class="spell-help" role="status">Loading dice roller…</p>
     <noscript><p>Enable JavaScript to roll the dice.</p></noscript>
     <section aria-labelledby="attack-heading">
       <h2 id="attack-heading">Attack Rolls</h2>
       <ul class="spell-rows" id="attack-rows"></ul>
-      <p class="spell-help">Add your spell attack modifier to each d20 result.</p>
       <button type="button" id="roll-attacks" disabled>Roll Attacks</button>
     </section>
     <section aria-labelledby="damage-heading">
       <h2 id="damage-heading">Damage Rolls</h2>
       <ul class="spell-rows" id="damage-rows"></ul>
+      <p class="spell-help">Check Roll damage for the hits you want to roll.</p>
       <button type="button" id="roll-damage" disabled>Roll Damage</button>
       <div class="result-card spell-total">
         <strong>Total Damage</strong>
