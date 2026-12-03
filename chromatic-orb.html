@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chromatic Orb ( 2024 ) · D&amp;D Tools</title>
+  <link rel="stylesheet" href="./styles-2024-r6.css">
+  <link rel="stylesheet" href="./spell-rolls-r6.css">
+  <link rel="stylesheet" href="./chromatic-orb.css">
+  <script defer src="./dice-r5.js"></script>
+  <script defer src="./app-2024-r7.js"></script>
+  <script defer src="./chromatic-orb.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="./index.html">← D&amp;D Tools</a>
+    <button type="button" class="theme-toggle" aria-label="Light mode. Switch to dark mode">Light mode</button>
+  </header>
+  <main data-spell="chromatic-orb">
+    <h1>Chromatic Orb <span>( 2024 )</span></h1>
+    <div class="result-card spell-details">
+      <dl>
+        <div><dt>Casting Time:</dt><dd>1 action</dd></div>
+        <div><dt>Range:</dt><dd>90ft.</dd></div>
+        <div><dt>Components</dt><dd>V, S, M (a diamond worth 50+ GP)</dd></div>
+        <div><dt>Duration:</dt><dd>Instantaneous</dd></div>
+        <div><dt>Source:</dt><dd>Player’s Handbook, pg. 249</dd></div>
+      </dl>
+      <hr>
+      <p>You hurl an orb of energy at a target within range. Choose Acid, Cold, Fire, Lightning, Poison, or Thunder for the type of orb you create, and then make a ranged spell attack against the target. On a hit, the target takes 3d8 damage of the chosen type.</p>
+      <p>If you roll the same number on two or more of the d8s, the orb leaps to a different target of your choice within 30 feet of the target. Make an attack roll against the new target, and make a new damage roll. The orb can’t leap again unless you cast the spell with a level 2+ spell slot.</p>
+      <p><strong>Using a Higher-Level Spell Slot.</strong> The damage increases by 1d8 for each spell slot level above 1. The orb can leap a maximum number of times equal to the level of the slot expended, and a creature can be targeted only once by each casting of this spell.</p>
+    </div>
+
+    <section aria-labelledby="orb-settings-title">
+      <h2 id="orb-settings-title">Cast Chromatic Orb</h2>
+      <fieldset id="orb-settings" class="result-card orb-fields" aria-labelledby="orb-settings-title">
+        <label for="orb-level">Spell slot level
+          <select id="orb-level">
+            <option>1</option><option>2</option><option>3</option>
+            <option>4</option><option>5</option><option>6</option>
+            <option>7</option><option>8</option><option>9</option>
+          </select>
+        </label>
+        <label for="orb-type">Damage type
+          <select id="orb-type">
+            <option>Acid</option><option>Cold</option><option>Fire</option>
+            <option>Lightning</option><option>Poison</option><option>Thunder</option>
+          </select>
+        </label>
+        <label for="orb-bonus">Attack roll bonus
+          <select id="orb-bonus"><option value="0">No bonus</option></select>
+        </label>
+        <output id="orb-preview" for="orb-level orb-type"></output>
+      </fieldset>
+      <noscript><p>Enable JavaScript to roll the dice.</p></noscript>
+    </section>
+
+    <section aria-labelledby="orb-attack-title">
+      <h2 id="orb-attack-title">Attack Chain</h2>
+      <ol id="orb-history" class="orb-history"></ol>
+      <p id="orb-status" role="status"></p>
+      <form id="orb-attack" class="result-card orb-fields" hidden>
+        <label for="orb-target">Target name
+          <input id="orb-target" type="text" maxlength="80" required>
+        </label>
+        <label for="orb-mode">Attack roll
+          <select id="orb-mode">
+            <option value="normal">Normal</option>
+            <option value="advantage">Advantage</option>
+            <option value="disadvantage">Disadvantage</option>
+          </select>
+        </label>
+        <button type="submit">Roll Attack</button>
+      </form>
+      <div id="orb-outcome" class="orb-actions" hidden>
+        <button type="button" id="orb-hit">Hit · Roll Damage</button>
+        <button type="button" id="orb-miss" class="orb-secondary">Miss</button>
+      </div>
+      <div class="orb-actions">
+        <button type="button" id="orb-leap" hidden>Leap to Next Target</button>
+        <button type="button" id="orb-reset" class="orb-secondary" hidden>New Cast</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
