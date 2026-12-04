@@ -77,8 +77,8 @@
       font-variant-numeric: tabular-nums;
     }
 
-    .converter-row-points { min-width: 2.5ch; text-align: right; font-weight: 700; }
     .converter-summary { margin-top: 1rem; }
+    .converter-timing { margin-inline-start: auto; }
     .converter-summary output { font-weight: 700; font-variant-numeric: tabular-nums; }
     .converter-note { margin: 0.5rem 0 0; color: var(--muted); }
     .converter-row .converter-note { display: block; margin: 0; font-size: 0.85rem; }
@@ -122,9 +122,10 @@
           <div class="result-card converter-summary" aria-live="polite">
             <span>Total cost <output id="total-cost">0</output></span>
             <span>Points left <output id="points-left">0</output></span>
+            <output class="converter-timing" id="create-timing">0 Bonus Actions · 0 Turns</output>
           </div>
           <p id="create-status" class="converter-note" role="status" hidden></p>
-          <p class="converter-note">Each created spell slot takes one Bonus Action and vanishes after a Long Rest.</p>
+          <p class="converter-note">Created spell slots vanish after a Long Rest.</p>
         </div>
       </div>
 
@@ -135,9 +136,10 @@
           <div class="result-card converter-summary" aria-live="polite">
             <span>Points Gained <output id="points-gained">0</output></span>
             <span>Points Total <output id="points-total">0 / 5</output></span>
+            <output class="converter-timing" id="convert-timing">0 Turns · No action required</output>
           </div>
           <p id="convert-status" class="converter-note" role="status" hidden></p>
-          <p class="converter-note">Select only unexpended spell slots. Converting them takes no action.</p>
+          <p class="converter-note">Select only unexpended spell slots.</p>
         </div>
       </div>
     </div>
@@ -213,13 +215,8 @@
         quantity.className = "converter-quantity";
         controls.append(minus, quantity, plus);
         line.append(label, controls);
-        const points = direction === "spend" ? document.createElement("span") : null;
-        if (points) {
-          points.className = "converter-row-points";
-          line.append(points);
-        }
         container.append(line);
-        const row = { ...rule, count: 0, line, note, minus, plus, quantity, points };
+        const row = { ...rule, count: 0, line, note, minus, plus, quantity };
         minus.addEventListener("click", () => {
           if (minus.disabled) return;
           row.count--;
@@ -265,6 +262,9 @@
 
         const cost = createRows.reduce((sum, row) => sum + row.count * row.cost, 0);
         const remaining = available - cost;
+        const slotsToCreate = createRows.reduce((sum, row) => sum + row.count, 0);
+        get("create-timing").textContent = remaining < 0 ? "—" :
+          slotsToCreate + (slotsToCreate === 1 ? " Bonus Action · 1 Turn" : " Bonus Actions · " + slotsToCreate + " Turns");
         for (const row of createRows) {
           row.quantity.textContent = String(row.count);
           row.minus.disabled = row.count === 0;
@@ -285,10 +285,10 @@
           row.quantity.textContent = String(row.count);
           row.minus.disabled = row.count === 0;
           row.plus.disabled = available + requestedGain >= cap;
-          row.points.textContent = String(row.count * row.level);
         }
         get("points-gained").textContent = String(gained);
         get("points-total").textContent = (available + gained) + " / " + cap;
+        get("convert-timing").textContent = (gained > 0 ? "Same Turn" : "0 Turns") + " · No action required";
         const overflow = requestedGain - gained;
         setStatus("convert-status", overflow > 0
           ? "Point limit reached. " + overflow + (overflow === 1 ? " point exceeds" : " points exceed") + " the limit."
