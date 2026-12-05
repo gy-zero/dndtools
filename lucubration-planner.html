@@ -143,10 +143,20 @@
           for (let i = 0; i < 5; i++) deficit -= (state.slots[i] + state.created[i]) * values[i];
           let casts = 0;
           if (allowHigh) {
-            for (let i = 8; i >= 5 && deficit > 0; i--) {
-              const gain = i >= 7 ? 15 : 13;
-              const use = Math.min(state.slots[i], Math.ceil(deficit / gain));
-              deficit -= use * gain;
+            // A high slot can always contribute its level without using an action.
+            // Ignore the point cap here so the bound stays optimistic.
+            for (let i = 5; i < 9; i++) deficit -= state.slots[i] * (i + 1);
+
+            // Relative to conversion, Lucubration adds up to 7 (levels 6 and 8)
+            // or 6 (levels 7 and 9) more weighted value for one action.
+            const upgrades = [
+              [state.slots[5] + state.slots[7], 7],
+              [state.slots[6] + state.slots[8], 6],
+            ];
+            for (const [count, extra] of upgrades) {
+              if (deficit <= 0) break;
+              const use = Math.min(count, Math.ceil(deficit / extra));
+              deficit -= use * extra;
               casts += use;
             }
           }
@@ -167,6 +177,14 @@
           return missing;
         }
 
+        function compareNodes(a, b) {
+          return a.priority - b.priority ||
+            a.remaining - b.remaining ||
+            a.highSpent - b.highSpent ||
+            a.missingBaseFifths - b.missingBaseFifths ||
+            b.state.turn - a.state.turn;
+        }
+
         class Queue {
           items = [];
 
@@ -176,7 +194,7 @@
             items.push(node);
             while (index > 0) {
               const parent = (index - 1) >> 1;
-              if (items[parent].rank <= node.rank) break;
+              if (compareNodes(items[parent], node) <= 0) break;
               items[index] = items[parent];
               index = parent;
             }
@@ -191,8 +209,8 @@
             let index = 0;
             while (index * 2 + 1 < items.length) {
               let child = index * 2 + 1;
-              if (child + 1 < items.length && items[child + 1].rank < items[child].rank) child++;
-              if (tail.rank <= items[child].rank) break;
+              if (child + 1 < items.length && compareNodes(items[child + 1], items[child]) < 0) child++;
+              if (compareNodes(tail, items[child]) <= 0) break;
               items[index] = items[child];
               index = child;
             }
@@ -286,10 +304,12 @@
             if (best.has(key) && best.get(key) <= state.turn) return;
             best.set(key, state.turn);
             const highSpent = state.slots.slice(5).reduce((sum, count, i) => sum + slots[i + 5] - count, 0);
-            const baseFifthsMissing = maximum[4] - state.slots[4];
-            const rank = (state.turn + weight * estimateTurns) * 10000 +
-              highSpent * 500 + lack(state) + baseFifthsMissing * 0.25 - state.turn * 0.1;
-            frontier.push({ state, parent, move, rank, key });
+            frontier.push({
+              state, parent, move, key, highSpent,
+              priority: state.turn + weight * estimateTurns,
+              remaining: lack(state),
+              missingBaseFifths: maximum[4] - state.slots[4],
+            });
           }
           add(start, null, null);
           let expanded = 0;
