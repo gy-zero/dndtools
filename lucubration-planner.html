@@ -128,7 +128,10 @@
         const costs = [2, 3, 5, 6, 7];
         const values = [1, 2, 3, 4, 7];
         const targetValue = maximum.slice(0, 5).reduce((sum, count, i) => sum + count * values[i], cap);
-        const start = { slots: [...slots], created: [0, 0, 0, 0, 0], points, turn: 1, used: 0 };
+        const lastSlot = allowHigh ? 8 : 4;
+        const start = {
+          slots: [...slots], created: [0, 0, 0, 0, 0], points, turn: 1, used: 0, convertUpTo: lastSlot,
+        };
         const isGoal = state => state.points === cap &&
           state.created.every((count, i) => count + state.slots[i] >= maximum[i]);
         if (isGoal(start)) return { steps: [], state: start, turns: 0, optimal: true };
@@ -162,9 +165,12 @@
           }
           casts += Math.max(0, deficit);
           let turns = Math.max(0, casts - ((state.used & 1) ? 0 : 1));
-          if (!allowHigh) {
+          if (!allowHigh || !state.slots.slice(5).some(Boolean)) {
             const missingFifths = maximum[4] - state.slots[4] - state.created[4];
-            turns = Math.max(turns, missingFifths - ((state.used & 2) ? 0 : 1));
+            // Every future cast spends a level 5 slot when there are no high
+            // slots. Creation must replace those as well as the current deficit.
+            const creations = missingFifths + casts;
+            turns = Math.max(turns, creations - ((state.used & 2) ? 0 : 1));
           }
           return turns;
         }
@@ -177,10 +183,22 @@
           return missing;
         }
 
+        // Encode the lexicographic cost from level 9 down to level 6. Each
+        // digit is smaller than the base, and these slots cannot be recovered.
+        const highCostBase = 1 + Math.max(...slots.slice(5));
+        function highSlotCost(state) {
+          let cost = 0;
+          for (let i = 8; i >= 5; i--) {
+            cost = cost * highCostBase + slots[i] - state.slots[i];
+          }
+          return cost;
+        }
+
         function compareNodes(a, b) {
           return a.priority - b.priority ||
+            a.proofCost - b.proofCost ||
             a.remaining - b.remaining ||
-            a.highSpent - b.highSpent ||
+            a.highCost - b.highCost ||
             a.missingBaseFifths - b.missingBaseFifths ||
             b.state.turn - a.state.turn;
         }
@@ -243,7 +261,7 @@
                 const base = recovered.slice();
                 if (fromExpert) base[fromExpert - 1]++;
                 yield [
-                  { ...state, slots: base, created, used: state.used | 1 },
+                  { ...state, slots: base, created, used: state.used | 1, convertUpTo: lastSlot },
                   { type: "cast", level: cast, temporary, fromSpell, fromExpert },
                 ];
               }
@@ -252,9 +270,8 @@
         }
 
         function* successors(state) {
-          const end = allowHigh ? 9 : 5;
           if (!(state.used & 1)) {
-            for (let cast = end; cast >= 5; cast--) {
+            for (let cast = lastSlot + 1; cast >= 5; cast--) {
               if (state.slots[cast - 1]) yield* castResults(state, cast, false);
               if (cast === 5 && state.created[4]) yield* castResults(state, cast, true);
             }
@@ -265,47 +282,70 @@
               const created = state.created.slice();
               created[i]++;
               yield [
-                { ...state, created, used: state.used | 2, points: state.points - costs[i] },
+                { ...state, created, used: state.used | 2, convertUpTo: lastSlot, points: state.points - costs[i] },
                 { type: "create", level: i + 1, cost: costs[i] },
               ];
             }
           }
           if (state.points < cap) {
-            for (let i = end - 1; i >= 0; i--) {
+            // Within a conversion-only block, reaching the cap earlier keeps
+            // the same points and leaves any unneeded slots unspent.
+            for (let i = state.convertUpTo; i >= 0; i--) {
               const points = Math.min(cap, state.points + i + 1);
               if (state.slots[i]) {
                 const slots = state.slots.slice();
                 slots[i]--;
-                yield [{ ...state, slots, points }, { type: "convert", level: i + 1, temporary: false }];
+                yield [{ ...state, slots, points, convertUpTo: i }, { type: "convert", level: i + 1, temporary: false }];
               }
               if (state.created[i]) {
                 const created = state.created.slice();
                 created[i]--;
-                yield [{ ...state, created, points }, { type: "convert", level: i + 1, temporary: true }];
+                yield [{ ...state, created, points, convertUpTo: i }, { type: "convert", level: i + 1, temporary: true }];
               }
             }
           }
-          if (state.used) yield [{ ...state, used: 0, turn: state.turn + 1 }, null];
+          if (state.used) yield [{ ...state, used: 0, turn: state.turn + 1, convertUpTo: lastSlot }, null];
         }
 
         function searchKey(state) {
-          return state.slots.join("") + "/" + state.created.join(",") + "/" + state.points + "/" + state.used;
+          return state.slots.join("") + "/" + state.created.join(",") + "/" +
+            state.points + "/" + state.used;
         }
 
         async function search(weight, budget, incumbent) {
           const frontier = new Queue();
           const best = new Map();
-          const ceiling = incumbent ? incumbent.state.turn - 1 : 100;
+          let retained = 0;
+          const exact = weight === 1;
+          const ceiling = incumbent?.state.turn ?? 100;
           function add(state, parent, move) {
             const estimateTurns = estimate(state);
             const bound = state.turn + estimateTurns;
             if (bound > ceiling) return;
+            const highCost = highSlotCost(state);
+            if (incumbent && bound === ceiling && highCost >= incumbent.highCost) return;
             const key = searchKey(state);
-            if (best.has(key) && best.get(key) <= state.turn) return;
-            best.set(key, state.turn);
-            const highSpent = state.slots.slice(5).reduce((sum, count, i) => sum + slots[i + 5] - count, 0);
+            let entries = best.get(key);
+            if (!entries) {
+              entries = new Map();
+              best.set(key, entries);
+            }
+            for (const [limit, turn] of entries) {
+              if (limit >= state.convertUpTo && turn <= state.turn) return;
+            }
+            // With the same resources and action flags, an earlier state
+            // that permits at least as many conversions covers the later one.
+            for (const [limit, turn] of entries) {
+              if (limit <= state.convertUpTo && turn >= state.turn) {
+                entries.delete(limit);
+                retained--;
+              }
+            }
+            entries.set(state.convertUpTo, state.turn);
+            retained++;
             frontier.push({
-              state, parent, move, key, highSpent,
+              state, parent, move, key, highCost,
+              proofCost: exact ? highCost : 0,
               priority: state.turn + weight * estimateTurns,
               remaining: lack(state),
               missingBaseFifths: maximum[4] - state.slots[4],
@@ -315,9 +355,9 @@
           let expanded = 0;
           while (frontier.items.length) {
             const node = frontier.pop();
-            if (best.get(node.key) !== node.state.turn) continue;
-            if (isGoal(node.state)) return { node, complete: weight === 1 };
-            if (++expanded > budget || best.size > budget * 4) return { node: incumbent, complete: false };
+            if (best.get(node.key).get(node.state.convertUpTo) !== node.state.turn) continue;
+            if (isGoal(node.state)) return { node, complete: exact };
+            if (++expanded > budget || retained > budget * 4) return { node: incumbent, complete: false };
             for (const [state, move] of successors(node.state)) add(state, node, move);
             if (expanded % 700 === 0) await new Promise(resolve => setTimeout(resolve, 0));
           }
@@ -326,9 +366,10 @@
 
         const quick = await search(2, 36000);
         const initialBound = 1 + estimate(start);
-        const result = quick.node && quick.node.state.turn === initialBound
-          ? { ...quick, complete: true }
-          : await search(1, 54000, quick.node);
+        // An early proof needs both the fewest possible turns and zero high
+        // slot cost. Otherwise allow equal-turn plans that preserve more.
+        const quickProvesBest = quick.node?.state.turn === initialBound && quick.node.highCost === 0;
+        const result = quickProvesBest ? { ...quick, complete: true } : await search(1, 54000, quick.node);
         if (!result.node) return { limited: true };
 
         const steps = [];
