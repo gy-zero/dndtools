@@ -35,7 +35,7 @@
 
     .converter-settings label { display: grid; gap: 0.3rem; font-weight: 700; }
 
-    .converter-settings select, .converter-settings input {
+    .converter-settings select {
       width: 100%;
       min-height: 44px;
       min-width: 0;
@@ -47,7 +47,7 @@
       font: inherit;
     }
 
-    .converter-settings select:focus-visible, .converter-settings input:focus-visible {
+    .converter-settings select:focus-visible {
       outline: 3px solid var(--accent);
       outline-offset: 3px;
     }
@@ -109,7 +109,7 @@
           <select id="sorcerer-level"></select>
         </label>
         <label for="available-points">Available Points
-          <input id="available-points" type="number" inputmode="numeric" min="0" max="5" step="1" value="0" aria-describedby="point-cap">
+          <select id="available-points" aria-describedby="point-cap"></select>
         </label>
         <p class="converter-note" id="point-cap"></p>
       </div>
@@ -241,15 +241,20 @@
         }
       }
 
-      function readPoints(cap) {
-        return Math.min(cap, Math.max(0, Math.trunc(Number(pointsInput.value) || 0)));
+      function syncPointOptions(cap) {
+        if (pointsInput.children.length === cap + 1) return;
+        const selected = Math.min(cap, Number(pointsInput.value));
+        const options = Array.from({ length: cap + 1 }, (_, points) =>
+          new Option(String(points), String(points)));
+        pointsInput.replaceChildren(...options);
+        pointsInput.value = String(selected);
       }
 
       function update() {
         const level = Number(levelInput.value);
         const cap = level < 2 ? 0 : level;
-        const available = readPoints(cap);
-        pointsInput.max = String(cap);
+        syncPointOptions(cap);
+        const available = Number(pointsInput.value);
         pointsInput.disabled = level < 2;
         get("point-cap").textContent = "Maximum: " + cap + " points";
         get("font-lock").hidden = level >= 2;
@@ -293,15 +298,8 @@
           : available + gained === cap && cap > 0 ? "Point limit reached." : "");
       }
 
-      function normalizePoints() {
-        const level = Number(levelInput.value);
-        pointsInput.value = String(readPoints(level < 2 ? 0 : level));
-        update();
-      }
-
-      levelInput.addEventListener("change", normalizePoints);
-      pointsInput.addEventListener("input", update);
-      pointsInput.addEventListener("change", normalizePoints);
+      levelInput.addEventListener("change", update);
+      pointsInput.addEventListener("change", update);
       update();
       get("converter").hidden = false;
     })();
