@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lucubration Recovery Planner · D&amp;D Tools</title>
+  <link rel="stylesheet" href="./styles-2024-r6.css">
+  <script defer src="./app-2024-r7.js"></script>
+  <style>
+    .converter h1 { font-size: clamp(1.9rem, 5.5vw, 3.4rem); }
+    .converter h2 {
+      font: 700 clamp(1.35rem, 4vw, 1.9rem)/1.2 Georgia, serif;
+      margin: 1.4rem 0 0.65rem;
+    }
+
+    .converter-note { margin: 0.5rem 0 0; color: var(--muted); }
+    .planner-grid { display: grid; gap: 0.5rem 1rem; }
+    .planner-grid > * { min-width: 0; }
+    .planner-inputs { min-inline-size: 0; margin: 0; padding: 0.85rem; }
+    .planner-class-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.3rem;
+      font-size: clamp(0.84rem, 3.6vw, 1rem);
+    }
+
+    .planner-class-row > strong { white-space: nowrap; }
+    .planner-select-row { display: flex; align-items: center; gap: 0.35rem; }
+    .planner-point-row { padding-top: 0.65rem; }
+
+    .planner-grid select {
+      min-height: 44px;
+      padding: 0 0.3rem;
+      border: 1px solid var(--border);
+      border-radius: 0.4rem;
+      background: var(--surface);
+      color: var(--text);
+      font: inherit;
+    }
+
+    .planner-grid select:focus-visible, .planner-grid summary:focus-visible,
+    .planner-allow input:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 3px;
+    }
+
+    .planner-slots { margin-top: 0.75rem; }
+    .planner-slot {
+      display: grid;
+      grid-template-columns: 1fr minmax(3.1rem, auto) 2.25rem;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.3rem 0;
+      border-top: 1px solid var(--border);
+    }
+
+    .planner-slot small, .planner-select-row small { color: var(--muted); }
+    .planner-allow { display: flex; align-items: center; gap: 0.45rem; margin-top: 0.65rem; }
+    .planner-allow input { accent-color: var(--accent); }
+    #planner-run { width: 100%; margin-top: 0.75rem; }
+    #planner-progress:empty { display: none; }
+    .planner-turn { margin-top: 0.65rem; padding: 0.85rem; }
+    .planner-turn summary { cursor: pointer; font-weight: 700; }
+    .planner-turn ol { padding-inline-start: 1.4rem; margin: 0.35rem 0 0; }
+    .planner-turn li + li { margin-top: 0.25rem; }
+
+    @media (min-width: 52rem) {
+      .planner-grid { grid-template-columns: minmax(19rem, 2fr) minmax(0, 3fr); }
+    }
+
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="./index.html">← D&amp;D Tools</a>
+    <button type="button" class="theme-toggle" aria-label="Light mode. Switch to dark mode">Light mode</button>
+  </header>
+  <main class="converter">
+    <h1>Lucubration Recovery Planner</h1>
+    <noscript><p>Enable JavaScript to use the planner.</p></noscript>
+    <div class="planner-grid" id="lucubration-planner" hidden>
+      <form id="planner-form">
+        <h2>Current Resources</h2>
+        <fieldset class="result-card planner-inputs" id="planner-inputs" aria-label="Current Resources">
+          <div class="planner-class-row">
+            <strong>Diviner Wizard 9</strong>
+            <label class="planner-select-row" for="planner-sorcerer">
+              <strong>Sorcerer</strong>
+              <select id="planner-sorcerer">
+                <option value="9">9</option>
+                <option value="10">10</option>
+                <option value="11">11</option>
+              </select>
+            </label>
+          </div>
+          <label class="planner-select-row planner-point-row" for="planner-points">
+            <strong>Sorcery Points</strong>
+            <select id="planner-points"></select>
+            <small id="planner-point-limit"></small>
+          </label>
+          <div class="planner-slots" id="planner-low-slots"></div>
+          <label class="planner-allow">
+            <input type="checkbox" id="planner-allow-high"> Allow level 6–9 slots
+          </label>
+          <div class="planner-slots" id="planner-high-slots" hidden></div>
+        </fieldset>
+        <button type="submit" id="planner-run">Calculate Recovery</button>
+      </form>
+      <section aria-labelledby="planner-results-title">
+        <h2 id="planner-results-title">Recovery Plan</h2>
+        <p id="planner-progress" class="converter-note" role="status"></p>
+        <div id="planner-results" hidden>
+          <div class="result-card">
+            <strong id="planner-summary" role="status"></strong>
+            <p id="planner-final-slots" class="converter-note"></p>
+          </div>
+          <div id="planner-steps"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script>
+    (() => {
+      const get = id => document.getElementById(id);
+
+      async function solveLucubration({ cap, maximum, slots, points, allowHigh }) {
+        const costs = [2, 3, 5, 6, 7];
+        const values = [1, 2, 3, 4, 7];
+        const targetValue = maximum.slice(0, 5).reduce((sum, count, i) => sum + count * values[i], cap);
+        const start = { slots: [...slots], created: [0, 0, 0, 0, 0], points, turn: 1, used: 0 };
+        const isGoal = state => state.points === cap &&
+          state.created.every((count, i) => count + state.slots[i] >= maximum[i]);
+        if (isGoal(start)) return { steps: [], state: start, turns: 0, optimal: true };
+        const castable = slots.slice(4, allowHigh ? 9 : 5).some(Boolean);
+        const liquidPoints = slots.slice(0, 4).reduce((sum, count, i) => sum + count * (i + 1), points);
+        if (!castable && liquidPoints < 7) return { impossible: true };
+
+        // A level 5 slot costs 7 points to create. In this weighted balance, a
+        // level 5 cast adds at most 1, and no conversion or creation can add value.
+        function estimate(state) {
+          let deficit = targetValue - state.points;
+          for (let i = 0; i < 5; i++) deficit -= (state.slots[i] + state.created[i]) * values[i];
+          let casts = 0;
+          if (allowHigh) {
+            for (let i = 8; i >= 5 && deficit > 0; i--) {
+              const gain = i >= 7 ? 15 : 13;
+              const use = Math.min(state.slots[i], Math.ceil(deficit / gain));
+              deficit -= use * gain;
+              casts += use;
+            }
+          }
+          casts += Math.max(0, deficit);
+          let turns = Math.max(0, casts - ((state.used & 1) ? 0 : 1));
+          if (!allowHigh) {
+            const missingFifths = maximum[4] - state.slots[4] - state.created[4];
+            turns = Math.max(turns, missingFifths - ((state.used & 2) ? 0 : 1));
+          }
+          return turns;
+        }
+
+        function lack(state) {
+          let missing = cap - state.points;
+          for (let i = 0; i < 5; i++) {
+            missing += Math.max(0, maximum[i] - state.slots[i] - state.created[i]) * values[i];
+          }
+          return missing;
+        }
+
+        class Queue {
+          items = [];
+
+          push(node) {
+            const items = this.items;
+            let index = items.length;
+            items.push(node);
+            while (index > 0) {
+              const parent = (index - 1) >> 1;
+              if (items[parent].rank <= node.rank) break;
+              items[index] = items[parent];
+              index = parent;
+            }
+            items[index] = node;
+          }
+
+          pop() {
+            const items = this.items;
+            const first = items[0];
+            const tail = items.pop();
+            if (!items.length) return first;
+            let index = 0;
+            while (index * 2 + 1 < items.length) {
+              let child = index * 2 + 1;
+              if (child + 1 < items.length && items[child + 1].rank < items[child].rank) child++;
+              if (tail.rank <= items[child].rank) break;
+              items[index] = items[child];
+              index = child;
+            }
+            items[index] = tail;
+            return first;
+          }
+        }
+
+        function* castResults(state, cast, temporary) {
+          const spent = state.slots.slice();
+          const created = state.created.slice();
+          if (temporary) created[4]--;
+          else spent[cast - 1]--;
+          const limit = cast === 5 ? 2 : cast <= 7 ? 3 : 4;
+
+          // Recover only base slots. A temporary slot can be spent, but the plan
+          // never assumes the table permits recovering a Font-created slot.
+          for (let first = 0; first <= limit; first++) {
+            for (let second = first; second <= limit; second++) {
+              const recovered = spent.slice();
+              const fromSpell = [first, second].filter(Boolean);
+              for (const level of fromSpell) recovered[level - 1]++;
+              if (fromSpell.some(level => recovered[level - 1] > maximum[level - 1])) continue;
+              const expert = [];
+              for (let i = 0; i < Math.min(5, cast - 1); i++) {
+                if (recovered[i] < maximum[i]) expert.push(i + 1);
+              }
+              if (!expert.length) expert.push(0);
+              for (const fromExpert of expert) {
+                const base = recovered.slice();
+                if (fromExpert) base[fromExpert - 1]++;
+                yield [
+                  { ...state, slots: base, created, used: state.used | 1 },
+                  { type: "cast", level: cast, temporary, fromSpell, fromExpert },
+                ];
+              }
+            }
+          }
+        }
+
+        function* successors(state) {
+          const end = allowHigh ? 9 : 5;
+          if (!(state.used & 1)) {
+            for (let cast = end; cast >= 5; cast--) {
+              if (state.slots[cast - 1]) yield* castResults(state, cast, false);
+              if (cast === 5 && state.created[4]) yield* castResults(state, cast, true);
+            }
+          }
+          if (!(state.used & 2)) {
+            for (let i = 4; i >= 0; i--) {
+              if (state.points < costs[i]) continue;
+              const created = state.created.slice();
+              created[i]++;
+              yield [
+                { ...state, created, used: state.used | 2, points: state.points - costs[i] },
+                { type: "create", level: i + 1, cost: costs[i] },
+              ];
+            }
+          }
+          if (state.points < cap) {
+            for (let i = end - 1; i >= 0; i--) {
+              const points = Math.min(cap, state.points + i + 1);
+              if (state.slots[i]) {
+                const slots = state.slots.slice();
+                slots[i]--;
+                yield [{ ...state, slots, points }, { type: "convert", level: i + 1, temporary: false }];
+              }
+              if (state.created[i]) {
+                const created = state.created.slice();
+                created[i]--;
+                yield [{ ...state, created, points }, { type: "convert", level: i + 1, temporary: true }];
+              }
+            }
+          }
+          if (state.used) yield [{ ...state, used: 0, turn: state.turn + 1 }, null];
+        }
+
+        function searchKey(state) {
+          return state.slots.join("") + "/" + state.created.join(",") + "/" + state.points + "/" + state.used;
+        }
+
+        async function search(weight, budget, incumbent) {
+          const frontier = new Queue();
+          const best = new Map();
+          const ceiling = incumbent ? incumbent.state.turn - 1 : 100;
+          function add(state, parent, move) {
+            const estimateTurns = estimate(state);
+            const bound = state.turn + estimateTurns;
+            if (bound > ceiling) return;
+            const key = searchKey(state);
+            if (best.has(key) && best.get(key) <= state.turn) return;
+            best.set(key, state.turn);
+            const highSpent = state.slots.slice(5).reduce((sum, count, i) => sum + slots[i + 5] - count, 0);
+            const baseFifthsMissing = maximum[4] - state.slots[4];
+            const rank = (state.turn + weight * estimateTurns) * 10000 +
+              highSpent * 500 + lack(state) + baseFifthsMissing * 0.25 - state.turn * 0.1;
+            frontier.push({ state, parent, move, rank, key });
+          }
+          add(start, null, null);
+          let expanded = 0;
+          while (frontier.items.length) {
+            const node = frontier.pop();
+            if (best.get(node.key) !== node.state.turn) continue;
+            if (isGoal(node.state)) return { node, complete: weight === 1 };
+            if (++expanded > budget || best.size > budget * 4) return { node: incumbent, complete: false };
+            for (const [state, move] of successors(node.state)) add(state, node, move);
+            if (expanded % 700 === 0) await new Promise(resolve => setTimeout(resolve, 0));
+          }
+          return { node: incumbent, complete: Boolean(incumbent) };
+        }
+
+        const quick = await search(2, 36000);
+        const initialBound = 1 + estimate(start);
+        const result = quick.node && quick.node.state.turn === initialBound
+          ? { ...quick, complete: true }
+          : await search(1, 54000, quick.node);
+        if (!result.node) return { limited: true };
+
+        const steps = [];
+        const state = result.node.state;
+        for (let node = result.node; node.parent; node = node.parent) {
+          if (node.move) steps.push({ move: node.move, before: node.parent.state, after: node.state });
+        }
+        return { steps: steps.reverse(), state, turns: state.turn, optimal: result.complete };
+      }
+
+      const plannerForm = get("planner-form");
+      const plannerLevel = get("planner-sorcerer");
+      const plannerPoints = get("planner-points");
+      const plannerHigh = get("planner-allow-high");
+      const plannerRun = get("planner-run");
+      const plannerResults = get("planner-results");
+      const plannerSteps = get("planner-steps");
+      const plannerMaxima = {
+        9: [4, 3, 3, 3, 3, 1, 1, 1, 1],
+        10: [4, 3, 3, 3, 3, 2, 1, 1, 1],
+        11: [4, 3, 3, 3, 3, 2, 2, 1, 1],
+      };
+
+      function makePlannerSelectRow(level, container) {
+        const label = document.createElement("label");
+        label.className = "planner-slot";
+        const title = document.createElement("span");
+        title.textContent = "Level " + level;
+        const input = document.createElement("select");
+        input.setAttribute("aria-label", "Available level " + level + " slots");
+        const limit = document.createElement("small");
+        label.append(title, input, limit);
+        container.append(label);
+        return { input, limit };
+      }
+
+      const plannerSlots = Array.from({ length: 9 }, (_, index) =>
+        makePlannerSelectRow(index + 1, get(index < 5 ? "planner-low-slots" : "planner-high-slots")));
+
+      function setPlannerChoices(input, max, initial) {
+        const value = input.children.length ? Math.min(Number(input.value), max) : initial;
+        const options = Array.from({ length: max + 1 }, (_, number) =>
+          new Option(String(number), String(number)));
+        input.replaceChildren(...options);
+        input.value = String(value);
+      }
+
+      function syncPlannerLevels() {
+        const level = Number(plannerLevel.value);
+        setPlannerChoices(plannerPoints, level, 7);
+        get("planner-point-limit").textContent = "/ " + level;
+        plannerSlots.forEach(({ input, limit }, index) => {
+          const maximum = plannerMaxima[level][index];
+          setPlannerChoices(input, maximum, maximum);
+          limit.textContent = "/ " + maximum;
+        });
+      }
+
+      function describeSlotLevels(levels) {
+        if (!levels.length) return "none";
+        const sorted = [...new Set(levels)].sort((a, b) => a - b);
+        return sorted.map(level => levels.filter(value => value === level).length + " × Level " + level).join(" + ");
+      }
+
+      function describePlannerStep(move) {
+        const slot = "Level " + move.level + " slot";
+        if (move.type === "create") return "Bonus Action · Create a " + slot + " (−" + move.cost + " SP)";
+        if (move.type === "convert") return "Convert " + (move.temporary ? "a created " : "a base ") + slot;
+        return "Action · Cast Lucubration using a " + (move.temporary ? "created " : "base ") + slot +
+          ". Lucubration restores " + describeSlotLevels(move.fromSpell) +
+          ". Expert Divination restores " + (move.fromExpert ? "1 × Level " + move.fromExpert : "none") + ".";
+      }
+
+      function renderPlannerResult(result, inputs) {
+        plannerSteps.replaceChildren();
+        plannerResults.hidden = false;
+        get("planner-final-slots").hidden = !result.state;
+        if (!result.state) {
+          get("planner-summary").textContent = result.impossible
+            ? "No starting fuel. You need a usable Level 5 slot, or enough points to create one."
+            : "No complete plan was found within the search limit.";
+          return;
+        }
+
+        const summary = result.turns === 1 ? "1 Turn" : result.turns + " Turns";
+        get("planner-summary").textContent = summary + (result.optimal ? " · Minimum" : " · Best found") +
+          " · SP " + inputs.points + " → " + result.state.points;
+
+        const totals = result.state.created.map((count, i) => "L" + (i + 1) + " " +
+          (result.state.slots[i] + count) + "/" + inputs.maximum[i] +
+          (count ? " (" + count + " created)" : ""));
+        const high = result.state.slots.slice(5).map((count, i) => inputs.slots[i + 5] - count);
+        const spentHigh = high.flatMap((count, i) => Array(count).fill(i + 6));
+        get("planner-final-slots").textContent = totals.join(" · ") +
+          (spentHigh.length ? " | High-level slots spent: " + describeSlotLevels(spentHigh)
+            : " | Level 6–9 slots preserved.");
+
+        let currentTurn = 0;
+        let turnList;
+        let turnBalance;
+        for (const { move, before, after } of result.steps) {
+          if (currentTurn !== after.turn) {
+            currentTurn = after.turn;
+            const turn = document.createElement("details");
+            turn.className = "result-card planner-turn";
+            turn.open = currentTurn <= 2;
+            const title = document.createElement("summary");
+            title.textContent = "Turn " + currentTurn;
+            turnList = document.createElement("ol");
+            turnBalance = document.createElement("p");
+            turnBalance.className = "converter-note";
+            turn.append(title, turnList, turnBalance);
+            plannerSteps.append(turn);
+          }
+          const item = document.createElement("li");
+          const change = before.points !== after.points ? " · SP " + before.points + " → " + after.points : "";
+          item.textContent = describePlannerStep(move) + change;
+          turnList.append(item);
+          const slots = after.created.map((count, i) => "L" + (i + 1) + " " + (after.slots[i] + count));
+          turnBalance.textContent = "End · SP " + after.points + " · " + slots.join(" · ");
+        }
+      }
+
+      function clearPlannerResult() {
+        plannerResults.hidden = true;
+      }
+
+      plannerLevel.addEventListener("change", syncPlannerLevels);
+      plannerHigh.addEventListener("change", () => {
+        get("planner-high-slots").hidden = !plannerHigh.checked;
+      });
+      plannerForm.addEventListener("change", clearPlannerResult);
+      plannerForm.addEventListener("submit", async event => {
+        event.preventDefault();
+        if (plannerRun.disabled) return;
+        const cap = Number(plannerLevel.value);
+        const inputs = {
+          cap,
+          maximum: plannerMaxima[cap],
+          slots: plannerSlots.map(({ input }) => Number(input.value)),
+          points: Number(plannerPoints.value),
+          allowHigh: plannerHigh.checked,
+        };
+        get("planner-inputs").disabled = true;
+        plannerRun.disabled = true;
+        get("planner-progress").textContent = "Calculating recovery…";
+        clearPlannerResult();
+        try {
+          await new Promise(resolve => setTimeout(resolve, 0));
+          const result = await solveLucubration(inputs);
+          renderPlannerResult(result, inputs);
+        } catch (error) {
+          console.error(error);
+          plannerResults.hidden = false;
+          get("planner-final-slots").hidden = true;
+          plannerSteps.replaceChildren();
+          get("planner-summary").textContent = "The recovery plan could not be calculated.";
+        } finally {
+          get("planner-inputs").disabled = false;
+          plannerRun.disabled = false;
+          get("planner-progress").textContent = "";
+        }
+      });
+
+      syncPlannerLevels();
+      get("lucubration-planner").hidden = false;
+    })();
+  </script>
+</body>
+</html>
